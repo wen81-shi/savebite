@@ -1691,7 +1691,7 @@ function pageVendorFeedback() {
 /* ---------- 評論回覆（人工／AI 嗆辣店長） ---------- */
 function replyHtml(o, vendorView) {
   if (!o.reply || !o.reply.text) return '';
-  return `<div class="review-reply ${o.reply.by === 'ai' ? 'ai' : ''}"><b>🍳 店家回覆${o.reply.by === 'ai' ? '（🤖 AI 嗆辣店長・示範用搞笑語氣）' : ''}</b>：${esc(o.reply.text)}${vendorView ? ` <button class="btn ghost sm" data-action="reply-del" data-id="${o.id}">刪除回覆</button>` : ''}</div>`;
+  return `<div class="review-reply ${o.reply.by === 'ai' ? 'ai' : ''}"><b>🍳 店家回覆${o.reply.by === 'ai' ? '（🤖 AI 嗆辣店長・示範語氣）' : ''}</b>：${esc(o.reply.text)}${vendorView ? ` <button class="btn ghost sm" data-action="reply-del" data-id="${o.id}">刪除回覆</button>` : ''}</div>`;
 }
 function replyFormHtml(o) {
   return `<form class="reply-form" data-reply-form="${o.id}"><input type="text" maxlength="80" placeholder="輸入人工回覆…" aria-label="回覆評論"><button class="btn sm" type="submit">回覆</button><button class="btn orange sm" type="button" data-action="reply-ai" data-id="${o.id}">🤖 AI 回覆</button></form>`;
@@ -1699,11 +1699,11 @@ function replyFormHtml(o) {
 function replyMode(rid) { return (DATA.replyMode || {})[rid] || 'manual'; }
 function replyModeCard(rid) {
   const mode = replyMode(rid);
-  return `<div class="card reply-mode" style="margin-top:14px"><div class="card-title"><h3>💬 評論回覆設定</h3><span class="ai-badge">🌶️ 示範用搞笑語氣</span></div>
+  return `<div class="card reply-mode" style="margin-top:14px"><div class="card-title"><h3>💬 評論回覆設定</h3><span class="ai-badge">🌶️ 示範語氣</span></div>
     <div class="row" style="gap:8px;flex-wrap:wrap">
       <button class="chip ${mode === 'manual' ? 'active' : ''}" data-action="reply-mode" data-v="manual">✍️ 人工回覆</button>
       <button class="chip ${mode === 'ai' ? 'active' : ''}" data-action="reply-mode" data-v="ai">🤖 AI 自動回覆（嗆辣店長）</button></div>
-    <p class="tiny muted" style="margin-top:8px">AI 自動回覆會幫還沒回覆的評論自動回一句，新評論進來也會自動回。1～2 星走「嘴硬心軟」的嗆辣店長路線（例如「你愛來不來」），只是課堂報告的搞笑示範，不是真的對顧客這樣講。回覆會顯示在學生端。</p></div>`;
+    <p class="tiny muted" style="margin-top:8px">AI 自動回覆會幫還沒回覆的評論自動回一句，新評論進來也會自動回。AI 會讀評論內容（太鹹、太貴、份量少、等太久、冷掉、態度…）挑重點回覆：1～2 星直接回嗆（例如「你愛來不來」），3 星以上誠懇回應。這是課堂報告的示範語氣，不是真的對顧客這樣講。回覆會顯示在學生端。</p></div>`;
 }
 function setReply(o, text, by) {
   o.reply = { text: String(text).slice(0, 140), by, at: Date.now() };
