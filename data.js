@@ -18,7 +18,7 @@ const CONFIG = {
   shortName: 'SaveBite',
   slogan: '每一口都不浪費，每一餐都有價值',
   schoolName: '示範大學',
-  storageKey: 'savebite_state_v2',   // v2：改成兩家餐廳，換新的存檔名稱，舊資料不會混進來
+  storageKey: 'savebite_state_v3',   // v3：只剩一家餐廳＋訂單即時同步，換新的存檔名稱，舊資料不會混進來
   demoPassword: '1234',               // 學生示範帳號（student01～student20）的密碼
   vendorLogin: { account: '1', password: '1' },  // 學餐供應方登入（登入後選餐廳）
   schoolLogin: { account: '2', password: '2' },  // 校方登入
@@ -53,8 +53,7 @@ function localISO(d) { return ymd(d) + 'T' + pad2(d.getHours()) + ':' + pad2(d.g
  *    distanceM：假距離（公尺），mapX / mapY：校園地圖上的位置（0~400, 0~300）
  * ===================================================================== */
 const BASE_RESTAURANTS = [
-  { id: 'R001', name: 'A華加湯滷味', type: '滷味', location: '第一學生餐廳 1F', openHours: '11:00-21:00', saveTimeStart: '13:30', saveTimeEnd: '14:30', saveTimeStart2: '20:00', saveTimeEnd2: '21:00', rating: 4.6, emoji: '🍢', vendorAccount: 'vendorA', distanceM: 120, mapX: 110, mapY: 95, status: '合作中', joinedAt: '2026-09-01' },
-  { id: 'R002', name: '優米自助餐', type: '自助餐', location: '第二學生餐廳 1F', openHours: '10:30-19:30', saveTimeStart: '13:30', saveTimeEnd: '14:30', saveTimeStart2: '19:00', saveTimeEnd2: '19:30', rating: 4.4, emoji: '🍱', vendorAccount: 'vendorB', distanceM: 260, mapX: 280, mapY: 190, status: '合作中', joinedAt: '2026-09-01' }
+  { id: 'R001', name: 'A華加湯滷味', type: '滷味', location: '第一學生餐廳 1F', openHours: '11:00-21:00', saveTimeStart: '13:30', saveTimeEnd: '14:30', saveTimeStart2: '20:00', saveTimeEnd2: '21:00', rating: 4.6, emoji: '🍢', vendorAccount: 'vendorA', distanceM: 120, mapX: 110, mapY: 95, status: '合作中', joinedAt: '2026-09-01' }
 ];
 
 /* =====================================================================
@@ -71,41 +70,35 @@ const BASE_MEALS = [
   { id: 'M003', restaurantId: 'R001', name: '鴨血豆腐滷味', category: '滷味', originalPrice: 70, savePrice: 35, discount: 0.5, stockTotal: 25, stockLeft: 6, isSaveItem: true, calories: 380, tags: ['葷', '辣'], allergens: ['大豆'], emoji: '🌶️', carbSavedKg: 1.0, avgDailySold: 18, sellThrough: 0.78 },
   { id: 'M004', restaurantId: 'R001', name: '青菜百頁素滷味', category: '滷味', originalPrice: 75, savePrice: 75, discount: 1, stockTotal: 25, stockLeft: 12, isSaveItem: false, calories: 420, tags: ['素', '健康'], allergens: ['大豆'], emoji: '🥬', carbSavedKg: 1.0, avgDailySold: 16, sellThrough: 0.74 },
   { id: 'M005', restaurantId: 'R001', name: '滷大腸冬粉', category: '湯品', originalPrice: 90, savePrice: 90, discount: 1, stockTotal: 20, stockLeft: 9, isSaveItem: false, calories: 590, tags: ['葷'], allergens: ['大豆'], emoji: '🍲', carbSavedKg: 1.2, avgDailySold: 14, sellThrough: 0.76 },
-
-  // ---- 優米自助餐 ----
-  { id: 'M006', restaurantId: 'R002', name: '香煎雞腿排便當', category: '便當', originalPrice: 95, savePrice: 48, discount: 0.5, stockTotal: 40, stockLeft: 8, isSaveItem: true, calories: 820, tags: ['葷', '熱銷'], allergens: ['麩質'], emoji: '🍗', carbSavedKg: 1.4, avgDailySold: 34, sellThrough: 0.86 },
-  { id: 'M007', restaurantId: 'R002', name: '古早味控肉飯', category: '飯類', originalPrice: 85, savePrice: 51, discount: 0.6, stockTotal: 35, stockLeft: 11, isSaveItem: true, calories: 780, tags: ['葷'], allergens: ['大豆'], emoji: '🍖', carbSavedKg: 1.3, avgDailySold: 27, sellThrough: 0.8 },
-  { id: 'M008', restaurantId: 'R002', name: '五蔬素食餐盒', category: '便當', originalPrice: 70, savePrice: 42, discount: 0.6, stockTotal: 25, stockLeft: 7, isSaveItem: true, calories: 520, tags: ['素', '健康'], allergens: ['大豆'], emoji: '🥦', carbSavedKg: 1.0, avgDailySold: 17, sellThrough: 0.78 },
-  { id: 'M009', restaurantId: 'R002', name: '鹽烤鮭魚便當', category: '便當', originalPrice: 110, savePrice: 110, discount: 1, stockTotal: 20, stockLeft: 10, isSaveItem: false, calories: 690, tags: ['海鮮', '健康'], allergens: ['魚類'], emoji: '🐟', carbSavedKg: 1.4, avgDailySold: 14, sellThrough: 0.74 },
-  { id: 'M010', restaurantId: 'R002', name: '番茄炒蛋燴飯', category: '飯類', originalPrice: 65, savePrice: 65, discount: 1, stockTotal: 30, stockLeft: 14, isSaveItem: false, calories: 600, tags: ['素'], allergens: ['蛋'], emoji: '🍅', carbSavedKg: 1.0, avgDailySold: 21, sellThrough: 0.8 }
+  { id: 'M006', restaurantId: 'R001', name: '甜不辣米血糕組', category: '滷味', originalPrice: 60, savePrice: 36, discount: 0.6, stockTotal: 30, stockLeft: 9, isSaveItem: true, calories: 450, tags: ['葷'], allergens: ['麩質'], emoji: '🍡', carbSavedKg: 1.0, avgDailySold: 20, sellThrough: 0.8 }
 ];
 
 /* =====================================================================
- * 3. 學生 students（20 位、6 個系所；favoriteRestaurants 對應上面兩家餐廳）
+ * 3. 學生 students（20 位、6 個系所；favoriteRestaurants 對應上面的餐廳）
  * ===================================================================== */
 const DEPARTMENTS = ['資訊管理系', '企業管理系', '外國語文系', '機械工程系', '護理系', '視覺設計系'];
 
 const BASE_STUDENTS = [
-  { id: 'S001', account: 'student01', name: '王小明', department: '資訊管理系', grade: 2, points: 860, totalPointsEarned: 1320, level: 3, streakDays: 5, badges: ['初心惜食者', '連續5天'], favoriteRestaurants: ['R001', 'R002'], preferences: { vegetarian: false, budget: 80, spicy: true, allergens: [] } },
-  { id: 'S002', account: 'student02', name: '李雅婷', department: '企業管理系', grade: 3, points: 1240, totalPointsEarned: 1980, level: 4, streakDays: 8, badges: ['初心惜食者', '連續5天'], favoriteRestaurants: ['R002'], preferences: { vegetarian: true, budget: 70, spicy: false, allergens: [] } },
-  { id: 'S003', account: 'student03', name: '陳冠宇', department: '機械工程系', grade: 1, points: 320, totalPointsEarned: 420, level: 2, streakDays: 1, badges: ['初心惜食者'], favoriteRestaurants: ['R002'], preferences: { vegetarian: false, budget: 100, spicy: true, allergens: [] } },
-  { id: 'S004', account: 'student04', name: '林怡君', department: '護理系', grade: 2, points: 980, totalPointsEarned: 1650, level: 4, streakDays: 3, badges: ['初心惜食者', '素食友善'], favoriteRestaurants: ['R002', 'R001'], preferences: { vegetarian: true, budget: 60, spicy: false, allergens: ['奶類'] } },
-  { id: 'S005', account: 'student05', name: '張家豪', department: '資訊管理系', grade: 4, points: 540, totalPointsEarned: 900, level: 3, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R002'], preferences: { vegetarian: false, budget: 120, spicy: true, allergens: [] } },
+  { id: 'S001', account: 'student01', name: '王小明', department: '資訊管理系', grade: 2, points: 860, totalPointsEarned: 1320, level: 3, streakDays: 5, badges: ['初心惜食者', '連續5天'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 80, spicy: true, allergens: [] } },
+  { id: 'S002', account: 'student02', name: '李雅婷', department: '企業管理系', grade: 3, points: 1240, totalPointsEarned: 1980, level: 4, streakDays: 8, badges: ['初心惜食者', '連續5天'], favoriteRestaurants: ['R001'], preferences: { vegetarian: true, budget: 70, spicy: false, allergens: [] } },
+  { id: 'S003', account: 'student03', name: '陳冠宇', department: '機械工程系', grade: 1, points: 320, totalPointsEarned: 420, level: 2, streakDays: 1, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 100, spicy: true, allergens: [] } },
+  { id: 'S004', account: 'student04', name: '林怡君', department: '護理系', grade: 2, points: 980, totalPointsEarned: 1650, level: 4, streakDays: 3, badges: ['初心惜食者', '素食友善'], favoriteRestaurants: ['R001'], preferences: { vegetarian: true, budget: 60, spicy: false, allergens: ['奶類'] } },
+  { id: 'S005', account: 'student05', name: '張家豪', department: '資訊管理系', grade: 4, points: 540, totalPointsEarned: 900, level: 3, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 120, spicy: true, allergens: [] } },
   { id: 'S006', account: 'student06', name: '黃詩涵', department: '外國語文系', grade: 3, points: 710, totalPointsEarned: 1100, level: 3, streakDays: 2, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 80, spicy: false, allergens: [] } },
-  { id: 'S007', account: 'student07', name: '吳承恩', department: '機械工程系', grade: 2, points: 150, totalPointsEarned: 260, level: 1, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R002'], preferences: { vegetarian: false, budget: 90, spicy: true, allergens: [] } },
-  { id: 'S008', account: 'student08', name: '劉佳穎', department: '視覺設計系', grade: 1, points: 430, totalPointsEarned: 610, level: 2, streakDays: 4, badges: ['初心惜食者'], favoriteRestaurants: ['R002'], preferences: { vegetarian: false, budget: 80, spicy: false, allergens: ['花生'] } },
-  { id: 'S009', account: 'student09', name: '蔡宗翰', department: '企業管理系', grade: 4, points: 2100, totalPointsEarned: 3240, level: 5, streakDays: 12, badges: ['初心惜食者', '連續5天', '省錢達人', '餐廳探險家'], favoriteRestaurants: ['R001', 'R002'], preferences: { vegetarian: false, budget: 100, spicy: true, allergens: [] } },
+  { id: 'S007', account: 'student07', name: '吳承恩', department: '機械工程系', grade: 2, points: 150, totalPointsEarned: 260, level: 1, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 90, spicy: true, allergens: [] } },
+  { id: 'S008', account: 'student08', name: '劉佳穎', department: '視覺設計系', grade: 1, points: 430, totalPointsEarned: 610, level: 2, streakDays: 4, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 80, spicy: false, allergens: ['花生'] } },
+  { id: 'S009', account: 'student09', name: '蔡宗翰', department: '企業管理系', grade: 4, points: 2100, totalPointsEarned: 3240, level: 5, streakDays: 12, badges: ['初心惜食者', '連續5天', '省錢達人', '餐廳探險家'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 100, spicy: true, allergens: [] } },
   { id: 'S010', account: 'student10', name: '楊子萱', department: '護理系', grade: 3, points: 620, totalPointsEarned: 880, level: 3, streakDays: 1, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 70, spicy: false, allergens: [] } },
-  { id: 'S011', account: 'student11', name: '許志明', department: '資訊管理系', grade: 1, points: 90, totalPointsEarned: 140, level: 1, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R002'], preferences: { vegetarian: false, budget: 80, spicy: true, allergens: [] } },
-  { id: 'S012', account: 'student12', name: '鄭宇彤', department: '外國語文系', grade: 2, points: 870, totalPointsEarned: 1420, level: 3, streakDays: 6, badges: ['初心惜食者', '連續5天'], favoriteRestaurants: ['R002', 'R001'], preferences: { vegetarian: true, budget: 80, spicy: false, allergens: [] } },
-  { id: 'S013', account: 'student13', name: '謝承翰', department: '機械工程系', grade: 3, points: 1020, totalPointsEarned: 1560, level: 4, streakDays: 2, badges: ['初心惜食者', '夜貓惜食王'], favoriteRestaurants: ['R002'], preferences: { vegetarian: false, budget: 110, spicy: true, allergens: [] } },
+  { id: 'S011', account: 'student11', name: '許志明', department: '資訊管理系', grade: 1, points: 90, totalPointsEarned: 140, level: 1, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 80, spicy: true, allergens: [] } },
+  { id: 'S012', account: 'student12', name: '鄭宇彤', department: '外國語文系', grade: 2, points: 870, totalPointsEarned: 1420, level: 3, streakDays: 6, badges: ['初心惜食者', '連續5天'], favoriteRestaurants: ['R001'], preferences: { vegetarian: true, budget: 80, spicy: false, allergens: [] } },
+  { id: 'S013', account: 'student13', name: '謝承翰', department: '機械工程系', grade: 3, points: 1020, totalPointsEarned: 1560, level: 4, streakDays: 2, badges: ['初心惜食者', '夜貓惜食王'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 110, spicy: true, allergens: [] } },
   { id: 'S014', account: 'student14', name: '郭品妤', department: '視覺設計系', grade: 2, points: 360, totalPointsEarned: 520, level: 2, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 60, spicy: false, allergens: [] } },
   { id: 'S015', account: 'student15', name: '洪偉倫', department: '企業管理系', grade: 1, points: 240, totalPointsEarned: 330, level: 2, streakDays: 1, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 90, spicy: false, allergens: [] } },
-  { id: 'S016', account: 'student16', name: '曾郁婷', department: '護理系', grade: 4, points: 1500, totalPointsEarned: 2380, level: 4, streakDays: 9, badges: ['初心惜食者', '連續5天', '公益之心'], favoriteRestaurants: ['R002'], preferences: { vegetarian: true, budget: 70, spicy: false, allergens: [] } },
-  { id: 'S017', account: 'student17', name: '邱柏翰', department: '資訊管理系', grade: 3, points: 680, totalPointsEarned: 1050, level: 3, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R002'], preferences: { vegetarian: false, budget: 100, spicy: true, allergens: [] } },
-  { id: 'S018', account: 'student18', name: '廖思妤', department: '視覺設計系', grade: 3, points: 560, totalPointsEarned: 790, level: 2, streakDays: 3, badges: ['初心惜食者'], favoriteRestaurants: ['R001', 'R002'], preferences: { vegetarian: false, budget: 70, spicy: false, allergens: ['蛋'] } },
-  { id: 'S019', account: 'student19', name: '賴俊宏', department: '機械工程系', grade: 4, points: 410, totalPointsEarned: 640, level: 2, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R001', 'R002'], preferences: { vegetarian: false, budget: 120, spicy: true, allergens: [] } },
-  { id: 'S020', account: 'student20', name: '周欣怡', department: '外國語文系', grade: 1, points: 280, totalPointsEarned: 380, level: 2, streakDays: 2, badges: ['初心惜食者'], favoriteRestaurants: ['R002'], preferences: { vegetarian: true, budget: 60, spicy: false, allergens: [] } }
+  { id: 'S016', account: 'student16', name: '曾郁婷', department: '護理系', grade: 4, points: 1500, totalPointsEarned: 2380, level: 4, streakDays: 9, badges: ['初心惜食者', '連續5天', '公益之心'], favoriteRestaurants: ['R001'], preferences: { vegetarian: true, budget: 70, spicy: false, allergens: [] } },
+  { id: 'S017', account: 'student17', name: '邱柏翰', department: '資訊管理系', grade: 3, points: 680, totalPointsEarned: 1050, level: 3, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 100, spicy: true, allergens: [] } },
+  { id: 'S018', account: 'student18', name: '廖思妤', department: '視覺設計系', grade: 3, points: 560, totalPointsEarned: 790, level: 2, streakDays: 3, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 70, spicy: false, allergens: ['蛋'] } },
+  { id: 'S019', account: 'student19', name: '賴俊宏', department: '機械工程系', grade: 4, points: 410, totalPointsEarned: 640, level: 2, streakDays: 0, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: false, budget: 120, spicy: true, allergens: [] } },
+  { id: 'S020', account: 'student20', name: '周欣怡', department: '外國語文系', grade: 1, points: 280, totalPointsEarned: 380, level: 2, streakDays: 2, badges: ['初心惜食者'], favoriteRestaurants: ['R001'], preferences: { vegetarian: true, budget: 60, spicy: false, allergens: [] } }
 ];
 
 /* =====================================================================
@@ -132,7 +125,7 @@ const BASE_MISSIONS = [
   { id: 'MD01', title: '今天完成 1 筆惜食', type: 'daily', target: 1, progress: 0, rewardPoints: 20, metric: 'todaySaveOrders', icon: '🍱' },
   { id: 'MD02', title: '帶環保餐具（自我勾選）', type: 'daily', target: 1, progress: 0, rewardPoints: 10, metric: 'todayEco', icon: '🥢' },
   { id: 'MS01', title: '本週惜食 3 次', type: 'weekly', target: 3, progress: 1, rewardPoints: 100, metric: 'weekSaveOrders', icon: '🔥' },
-  { id: 'MS02', title: '本週嘗試 2 家不同餐廳', type: 'weekly', target: 2, progress: 0, rewardPoints: 80, metric: 'weekRestaurants', icon: '🧭' },
+  { id: 'MS02', title: '本週嘗試 2 種不同餐點', type: 'weekly', target: 2, progress: 0, rewardPoints: 80, metric: 'weekMeals', icon: '🧭' },
   { id: 'MS03', title: '本週邀請 1 位同學', type: 'weekly', target: 1, progress: 0, rewardPoints: 50, metric: 'weekInvites', icon: '💌' }
 ];
 
@@ -165,7 +158,7 @@ const LEVELS = [
 
 /* ---------- 評論範本（用來產生歷史評價） ---------- */
 const REVIEW_POOL = {
-  pos: ['份量足，5 折超划算！', '很好吃，下次還要買', '熱騰騰的，跟原價一樣好吃', '老闆很親切，取餐很快', 'CP 值超高，推推', '滷味很入味，湯頭好喝', '菜色多，配菜新鮮', '便宜又好吃，省下好多錢', '惜食又環保，很有意義'],
+  pos: ['份量足，5 折超划算！', '很好吃，下次還要買', '熱騰騰的，跟原價一樣好吃', '老闆很親切，取餐很快', 'CP 值超高，推推', '滷味很入味，湯頭好喝', '加湯很暖胃，料很多', '便宜又好吃，省下好多錢', '惜食又環保，很有意義'],
   neu: ['還可以，普通', '份量剛好', '跟平常差不多', '取餐有點小排隊', '口味中規中矩'],
   neg: ['有點太鹹', '菜有點冷掉了', '份量比平常少', '等太久了', '有點油膩', '飯有點乾']
 };
@@ -189,7 +182,7 @@ function buildDemoData() {
   const students = clone(BASE_STUDENTS).map(s => Object.assign(s, { lastSaveDate: null, invites: 0, donations: 0, groupsDone: 0, notifyFavorites: true, ecoDates: [] }));
 
   // 各餐廳每日基本來客（份）與各星期係數（0=週日）
-  const baseDemand = { R001: 220, R002: 300 };
+  const baseDemand = { R001: 260 };
   const weekdayFactor = [0.55, 1.0, 1.05, 1.0, 1.02, 0.78, 0.5];   // 週五來客下降（學生返鄉）
   const weekdayPrepFactor = [0.55, 0.98, 1.0, 0.98, 1.0, 0.98, 0.5]; // 但店家週五仍照常備餐 → 剩食偏高
 
@@ -266,13 +259,13 @@ function buildDemoData() {
   // 3) 王小明（S001）近 5 天每天都有一筆惜食 → 連續 5 天
   for (let daysAgo = 1; daysAgo <= 5; daysAgo++) {
     const d = new Date(today0); d.setDate(d.getDate() - daysAgo); d.setHours(13, 40 + daysAgo, 0);
-    const meal = meals.find(m => m.id === (daysAgo % 2 ? 'M001' : 'M006'));
+    const meal = meals.find(m => m.id === (daysAgo % 2 ? 'M001' : 'M002'));
     orderSeq++;
     orders.push({
       id: 'O' + ymd(d).replace(/-/g, '') + '9' + daysAgo + '0', studentId: 'S001', restaurantId: meal.restaurantId, mealId: meal.id, mealName: meal.name, mealEmoji: meal.emoji,
       quantity: 1, isSave: true, paidPrice: meal.savePrice, savedMoney: meal.originalPrice - meal.savePrice, pointsEarned: meal.savePrice, pointsUsed: 0,
       carbSavedKg: meal.carbSavedKg, status: '已取餐', pickupCode: randomCode(rand), createdAt: localISO(d), pickedUpAt: localISO(new Date(d.getTime() + 15 * 60000)),
-      pickupDeadline: d.getTime() + 3600000, paymentMethod: '行動支付', rating: daysAgo === 2 ? 5 : null, comment: daysAgo === 2 ? '雞腿排很嫩，飯菜都熱的' : ''
+      pickupDeadline: d.getTime() + 3600000, paymentMethod: '行動支付', rating: daysAgo === 2 ? 5 : null, comment: daysAgo === 2 ? '湯頭好喝，料很多' : ''
     });
   }
   const y = new Date(today0); y.setDate(y.getDate() - 1);

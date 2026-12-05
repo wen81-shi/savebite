@@ -30,6 +30,7 @@ function loadState() {
 }
 /* 把 DATA 存回 localStorage（每次資料變動都要呼叫） */
 function saveState() {
+  if (typeof syncBeforeSave === 'function') syncBeforeSave(); // 訂單／餐點即時同步（lounge.js）
   try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(DATA)); }
   catch (e) { storageOK = false; console.warn('無法寫入 localStorage', e); }
 }
@@ -398,6 +399,7 @@ function missionProgress(st, ms) {
     case 'todaySaveOrders': return ordersWhere({ studentId: st.id, since: today, saveOnly: true }).length;
     case 'todayEco': return (st.ecoDates || []).includes(today) ? 1 : 0;
     case 'weekSaveOrders': return ordersWhere({ studentId: st.id, since: week, saveOnly: true }).length;
+    case 'weekMeals': return new Set(ordersWhere({ studentId: st.id, since: week, saveOnly: true }).map(o => o.mealId)).size;
     case 'weekRestaurants': return new Set(ordersWhere({ studentId: st.id, since: week, saveOnly: true }).map(o => o.restaurantId)).size;
     case 'weekInvites': return (st.inviteLog || []).filter(t => t >= DATA.weekStart).length;
     default: return 0;
@@ -534,7 +536,7 @@ function checkout(payMethod, usePoints) {
     m.stockLeft -= c.qty;
     const deadline = Math.max(m.deadlineAt || 0, now.getTime()) + 30 * 60000;
     const o = {
-      id: 'O' + ymd(now).replace(/-/g, '') + String(now.getTime()).slice(-5) + idx,
+      id: 'O' + ymd(now).replace(/-/g, '') + String(now.getTime()).slice(-5) + idx + Math.random().toString(36).slice(2, 5), // 加亂數，避免多支手機同時下單撞號
       studentId: st.id, restaurantId: m.restaurantId, mealId: m.id, mealName: m.name, mealEmoji: m.emoji,
       quantity: c.qty, isSave: m.isSaveItem, paidPrice: paid, savedMoney: m.isSaveItem ? (m.originalPrice - m.savePrice) * c.qty : 0,
       pointsEarned: 0, pointsUsed: idx === 0 ? sum.pointsUsed : 0, carbSavedKg: m.isSaveItem ? +(m.carbSavedKg * c.qty).toFixed(2) : 0,
@@ -894,6 +896,11 @@ function sessionName() {
 
 /* 登入彈窗（預先填好示範帳號） */
 function openLogin(role) {
+  // 學生一律輸入暱稱加入（不再提供示範帳號，避免沒填暱稱就變成王小明）
+  if (role === 'student' && typeof nickJoinHtml === 'function') {
+    openModal(`<div class="modal-head"><div class="row"><span class="role-icon">🎓</span><h3>學生加入</h3></div><button class="icon-btn" data-action="close-modal" aria-label="關閉">✕</button></div>${nickJoinHtml()}`);
+    return;
+  }
   const conf = {
     student: { icon: '🎓', title: '學生登入', acc: 'student01', color: '' },
     vendor: { icon: '🍳', title: '學餐供應方登入', acc: '', color: 'orange' },
@@ -1547,7 +1554,7 @@ function pageVendorOrders() {
   const counts = s => DATA.orders.filter(o => o.restaurantId === rid && o.status === s).length;
   const statusTag = s => ({ '已取餐': '<span class="tag">已取餐</span>', '已取消': '<span class="tag gray">已取消</span>', '逾時未取': '<span class="tag red">逾時未取</span>', '待取餐': '<span class="tag orange">待取餐</span>' }[s]);
   return deskLayout('vendor', `
-    <div class="page-head"><h2>🧾 訂單與取餐核銷</h2></div>
+    <div class="page-head"><h2>🧾 訂單與取餐核銷</h2>${typeof liveOrdersBarHtml === 'function' ? liveOrdersBarHtml() : ''}</div>
     <div class="card" style="margin-bottom:14px"><div class="card-title"><h3>📷 掃描 QR / 輸入取餐碼核銷</h3><span class="tiny muted">雛形：輸入學生出示的 4 碼取餐碼即可</span></div>
       <form class="verify-box" id="verify-form"><input type="text" id="verify-code" maxlength="4" placeholder="例如 A7K3" aria-label="取餐碼" autocomplete="off"><button class="btn orange" type="submit">✅ 核銷取餐</button></form></div>
     <div class="chips" style="margin-bottom:10px">${[['all', '全部'], ['待取餐', `待取餐 (${counts('待取餐')})`], ['已取餐', '已取餐'], ['逾時未取', `逾時未取 (${counts('逾時未取')})`], ['已取消', '已取消']].map(x => `<button class="chip ${f === x[0] ? 'active' : ''}" data-action="vorder-filter" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>

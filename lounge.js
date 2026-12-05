@@ -274,7 +274,8 @@ async function loungeStartMqtt() {
     client.on('connect', () => {
       opened = true;
       loungeSetStatus('live');
-      client.subscribe([T + '/chat', T + '/log', T + '/clear', T + '/hello']);
+      client.subscribe([T + '/chat', T + '/log', T + '/clear', T + '/hello', T + '/order', T + '/orders', T + '/ordclear', T + '/meals/+']);
+      if (typeof syncOnConnect === 'function') syncOnConnect();
       pub('hello', { cid: LOUNGE_CID });
     });
     client.on('reconnect', () => loungeSetStatus('connecting'));
@@ -287,6 +288,7 @@ async function loungeStartMqtt() {
       if (k === 'chat') loungeAdd([d], { live: true });
       else if (k === 'log') { loungeApplyEpoch(d.epoch); loungeAdd(Array.isArray(d.msgs) ? d.msgs : []); }
       else if (k === 'clear') loungeApplyEpoch(d.epoch);
+      else if (typeof syncHandle === 'function' && /^(order|orders|ordclear|meals\/.+)$/.test(k)) syncHandle(k, d);
       else if (k === 'hello' && typeof d.cid === 'string') {
         seen.set(d.cid.slice(0, 40), Date.now());
         loungeSetOnline(Array.from(seen.values()).filter(t => Date.now() - t < 60000).length);
@@ -294,6 +296,7 @@ async function loungeStartMqtt() {
     });
   };
   connect();
+  lounge.pub = pub; // 給訂單同步用
   setInterval(() => pub('hello', { cid: LOUNGE_CID }), 25000);
   return {
     send(m) { pub('chat', m); publishLog(); },
@@ -315,6 +318,7 @@ async function loungeBoot() {
     lounge.bc.onmessage = e => { const d = e.data || {}; if (d.type === 'chat') loungeAdd([d.m], { live: true }); if (d.type === 'clear') loungeApplyEpoch(d.epoch); };
   } catch (e) { lounge.bc = null; }
 
+  syncInit();
   const inClaude = !!(window.claude && typeof window.claude.use === 'function');
   lounge.transport = inClaude ? await loungeStartClaude() : await loungeStartMqtt();
   if (!lounge.transport) { lounge.mode = 'local'; loungeSetStatus('local'); }
@@ -419,12 +423,11 @@ document.addEventListener('click', e => {
  * ===================================================================== */
 function nickJoinHtml() {
   return `<form id="nick-form" class="nick-join">
-      <div class="nick-title">⚡ 輸入暱稱快速加入</div>
+      <div class="nick-title">⚡ 輸入暱稱加入</div>
       <p class="tiny muted" style="margin:2px 0 8px">不用帳號密碼，馬上逛惜食餐點、到交流廳聊天</p>
-      <div class="nick-row"><input id="nick-input" type="text" maxlength="12" placeholder="例如：愛吃飯的小美" aria-label="暱稱" autocomplete="nickname" enterkeyhint="go"><button class="btn" type="submit">加入</button></div>
+      <div class="nick-row"><input id="nick-input" type="text" maxlength="12" placeholder="例如：愛吃飯的小美" aria-label="暱稱" autocomplete="nickname" enterkeyhint="go" required><button class="btn" type="submit">加入</button></div>
       <div class="error-text" id="nick-err"></div>
-    </form>
-    <div class="or-line"><span>或用示範帳號登入</span></div>`;
+    </form>`;
 }
 function openNickJoin() {
   openLogin('student');
@@ -432,7 +435,7 @@ function openNickJoin() {
 }
 function joinAsGuest(raw) {
   const nick = loungeChars(String(raw || '').replace(/[\u0000-\u001f<>]/g, '').trim()).slice(0, 12).join('');
-  if (!nick) return '請先輸入暱稱 🙂';
+  if (!nick) return '一定要輸入暱稱才能加入喔 🙂';
   let st = DATA.students.find(s => s.isGuest && s.name === nick);
   if (!st) {
     st = {
@@ -486,4 +489,234 @@ function openJoinQR() {
 window.addEventListener('load', () => {
   if (LOUNGE_JOIN_INTENT && !(DATA.session && DATA.session.role === 'student')) setTimeout(openNickJoin, 150);
   loungeBoot();
+});
+
+/* =====================================================================
+ * 訂單／餐點即時同步（走跟交流廳同一條公開即時通道）
+ * ---------------------------------------------------------------------
+ *   學生下單 → 廣播訂單 → 餐廳端即時收到（提示音＋通知）→ 校方端統計跟著更新
+ *   餐廳核銷、學生取消、評價 → 廣播訂單狀態
+ *   餐廳改庫存／價格／上下架 → 廣播餐點清單（學生端跟著更新）
+ *   晚進來的人：從保留的「今日即時訂單」紀錄補齊
+ * 只在一般網址（GitHub Pages 等）有效；Claude 線上版與直接開檔案時，訂單只存在自己的裝置。
+ * ===================================================================== */
+const SYNC = { ready: false, known: new Set(), sigs: new Map(), epoch: 0, mealSig: {}, mealTs: {}, logTimer: null, mealTimer: null, renderTimer: null, applying: false };
+const ORDER_STATUS = ['待取餐', '已取餐', '已取消', '逾時未取'];
+const PAY_METHODS = ['學生證餘額', '行動支付', '現場付款'];
+const MEAL_FIELDS = ['id', 'restaurantId', 'name', 'category', 'originalPrice', 'savePrice', 'discount', 'stockTotal', 'stockLeft', 'isSaveItem', 'calories', 'tags', 'allergens', 'emoji', 'carbSavedKg', 'costPrice', 'avgDailySold', 'sellThrough'];
+
+function syncLsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function syncLsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 忽略 */ } }
+function orderSig(o) { return [o.status, o.rating, o.comment, o.relisted ? 1 : 0, o.pickedUpAt].join('|'); }
+function syncOnline() { return !!lounge.pub; }
+
+function syncInit() {
+  SYNC.epoch = Number(syncLsGet('savebite_orders_epoch', 0)) || 0;
+  SYNC.mealTs = syncLsGet('savebite_meals_ts', {}) || {};
+  DATA.orders.forEach(o => { SYNC.known.add(o.id); if (o.live) SYNC.sigs.set(o.id, orderSig(o)); });
+  SYNC.ready = true;
+}
+
+/* app.js 每次 saveState() 前會呼叫：找出「這台剛產生／剛改過」的訂單並廣播 */
+function syncBeforeSave() {
+  if (!SYNC.ready || SYNC.applying) return;
+  const now = Date.now();
+  const changed = [];
+  DATA.orders.forEach(o => {
+    if (!SYNC.known.has(o.id)) {
+      SYNC.known.add(o.id);
+      // 剛在這台建立（5 分鐘內）的訂單 → 標記為即時訂單；示範資料的歷史訂單不算
+      const t = new Date(o.createdAt).getTime();
+      if (!o.live && now - t < 5 * 60000 && now - t > -60000) { o.live = true; o.ts = now; }
+    }
+    if (!o.live) return;
+    const sig = orderSig(o);
+    if (SYNC.sigs.get(o.id) !== sig) { SYNC.sigs.set(o.id, sig); o.rev = now; changed.push(o); }
+  });
+  if (syncOnline()) {
+    changed.forEach(o => lounge.pub('order', packOrder(o)));
+    if (changed.length) syncScheduleLog(800);
+    syncScheduleMeals();
+  }
+}
+function packOrder(o) {
+  const st = studentOf(o.studentId) || {};
+  return Object.assign({}, o, { studentName: st.name || '同學', studentDept: st.department || '訪客' });
+}
+function syncScheduleLog(delay) {
+  clearTimeout(SYNC.logTimer);
+  SYNC.logTimer = setTimeout(syncPublishLog, delay);
+}
+function syncLiveOrders() { return DATA.orders.filter(o => o.live && (o.ts || 0) >= SYNC.epoch); }
+function syncPublishLog() {
+  if (!syncOnline()) return;
+  lounge.pub('orders', { epoch: SYNC.epoch, orders: syncLiveOrders().slice(-150).map(packOrder) }, true);
+}
+/* 餐廳端：餐點有變就廣播（學生端照著更新庫存、價格、上下架） */
+function syncScheduleMeals() {
+  const s = DATA.session;
+  if (!s || s.role !== 'vendor') return;
+  clearTimeout(SYNC.mealTimer);
+  SYNC.mealTimer = setTimeout(() => {
+    const rid = DATA.session && DATA.session.restaurantId;
+    if (!rid || !syncOnline()) return;
+    const meals = DATA.meals.filter(m => m.restaurantId === rid).map(m => { const x = {}; MEAL_FIELDS.forEach(k => { x[k] = m[k]; }); return x; });
+    const sig = JSON.stringify(meals);
+    if (SYNC.mealSig[rid] === sig) return;
+    SYNC.mealSig[rid] = sig;
+    const ts = Date.now();
+    SYNC.mealTs[rid] = ts; syncLsSet('savebite_meals_ts', SYNC.mealTs);
+    lounge.pub('meals/' + rid, { rid, ts, from: LOUNGE_CID, meals }, true);
+  }, 700);
+}
+function syncOnConnect() {
+  // 連上後把自己知道的即時訂單補進紀錄（若別人還沒有）
+  setTimeout(() => { if (syncLiveOrders().length) syncPublishLog(); syncScheduleMeals(); }, 2500 + Math.random() * 2000);
+}
+
+/* ---------- 收到別人的資料 ---------- */
+function syncText(v, max) { return loungeChars(String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '')).slice(0, max).join(''); }
+function syncEnsureStudent(id, name, dept) {
+  let st = studentOf(id);
+  if (!st) {
+    st = { id, account: 'guest', name: name || '同學', isGuest: true, remote: true, department: dept || '訪客', grade: 1, points: 0, totalPointsEarned: 0, level: 1, streakDays: 0, badges: [],
+      favoriteRestaurants: [], preferences: { vegetarian: false, budget: 80, spicy: false, allergens: [] }, lastSaveDate: null, invites: 0, donations: 0, groupsDone: 0, notifyFavorites: true, ecoDates: [] };
+    DATA.students.push(st);
+  } else if (st.remote && name) st.name = name;
+  return st;
+}
+function syncCleanOrder(d) {
+  if (!d || typeof d !== 'object') return null;
+  const id = syncText(d.id, 40), sid = syncText(d.studentId, 40);
+  const meal = mealOf(String(d.mealId || ''));
+  if (!/^O[0-9a-z]+$/i.test(id) || !sid || !meal || !restaurantOf(meal.restaurantId)) return null;
+  const qty = Math.max(1, Math.min(20, parseInt(d.quantity, 10) || 1));
+  const num = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+  const created = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(d.createdAt) ? d.createdAt : localISO(new Date());
+  return {
+    id, studentId: sid, restaurantId: meal.restaurantId, mealId: meal.id, mealName: meal.name, mealEmoji: meal.emoji,
+    quantity: qty, isSave: !!d.isSave, paidPrice: num(d.paidPrice, 100000), savedMoney: num(d.savedMoney, 100000),
+    pointsEarned: num(d.pointsEarned, 100000), pointsUsed: num(d.pointsUsed, 100000), carbSavedKg: num(d.carbSavedKg, 1000),
+    status: ORDER_STATUS.includes(d.status) ? d.status : '待取餐', pickupCode: /^[A-Z0-9]{4}$/.test(d.pickupCode) ? d.pickupCode : 'XXXX',
+    createdAt: created, pickedUpAt: d.pickedUpAt && /^\d{4}-\d{2}-\d{2}T/.test(d.pickedUpAt) ? String(d.pickedUpAt).slice(0, 19) : null,
+    pickupDeadline: num(d.pickupDeadline, 1e14) || Date.now() + 1800000, paymentMethod: PAY_METHODS.includes(d.paymentMethod) ? d.paymentMethod : '行動支付',
+    rating: d.rating ? Math.max(1, Math.min(5, parseInt(d.rating, 10) || 5)) : null, comment: syncText(d.comment, 100), relisted: !!d.relisted,
+    live: true, ts: num(d.ts, 1e14) || Date.now(), rev: num(d.rev, 1e14)
+  };
+}
+function syncReceiveOrder(d, fromLog) {
+  const o = syncCleanOrder(d);
+  if (!o || o.ts < SYNC.epoch) return false;
+  syncEnsureStudent(o.studentId, syncText(d.studentName, 12), syncText(d.studentDept, 12));
+  const local = DATA.orders.find(x => x.id === o.id);
+  const s = DATA.session;
+  if (!local) {
+    DATA.orders.push(o);
+    SYNC.known.add(o.id); SYNC.sigs.set(o.id, orderSig(o));
+    // 扣庫存（若店家廣播的餐點清單比這筆訂單新，代表已經扣過了）
+    if (o.status !== '已取消' && o.ts > (SYNC.mealTs[o.restaurantId] || 0)) { const m = mealOf(o.mealId); if (m) m.stockLeft = Math.max(0, m.stockLeft - o.quantity); }
+    if (o.status === '待取餐') {
+      notify('vendor:' + o.restaurantId, '新訂單', '🛎️', `新訂單 ${o.pickupCode}：${o.mealName} × ${o.quantity}（${(studentOf(o.studentId) || {}).name || '同學'}）`);
+      if (!fromLog && s && s.role === 'vendor' && s.restaurantId === o.restaurantId) { beep(); toast(`🛎️ 新訂單 ${o.pickupCode}：${esc(o.mealName)} × ${o.quantity}`, 'warn'); }
+    }
+    return true;
+  }
+  if (!local.live || (o.rev || 0) <= (local.rev || 0)) return false;
+  const before = local.status;
+  ['status', 'pickedUpAt', 'rating', 'comment', 'relisted', 'rev', 'pointsEarned'].forEach(k => { local[k] = o[k]; });
+  if (before !== '已取消' && local.status === '已取消') {
+    const m = mealOf(local.mealId); if (m) m.stockLeft += local.quantity;
+    notify('vendor:' + local.restaurantId, '訂單取消', '↩️', `訂單 ${local.pickupCode}（${local.mealName}）已被取消`);
+  }
+  if (before === '待取餐' && local.status === '已取餐' && s && s.role === 'student' && s.userId === local.studentId) {
+    notify(local.studentId, '取餐完成', '✅', `「${local.mealName}」已取餐，記得給個評價可得 +5 點！`);
+    toast(`✅ 店家已核銷：${esc(local.mealName)}`, 'success');
+  }
+  SYNC.sigs.set(local.id, orderSig(local));
+  return true;
+}
+function syncApplyOrderEpoch(ep) {
+  ep = Number(ep) || 0;
+  if (ep <= SYNC.epoch) return false;
+  SYNC.epoch = ep; syncLsSet('savebite_orders_epoch', ep);
+  const before = DATA.orders.length;
+  DATA.orders = DATA.orders.filter(o => !(o.live && (o.ts || 0) < ep));
+  return DATA.orders.length !== before;
+}
+function syncApplyMeals(d) {
+  const rid = syncText(d.rid, 20);
+  if (!restaurantOf(rid) || !Array.isArray(d.meals) || d.from === LOUNGE_CID) return false;
+  const ts = Number(d.ts) || 0;
+  if (ts <= (SYNC.mealTs[rid] || 0)) return false;
+  const s = DATA.session;
+  if (s && s.role === 'vendor' && s.restaurantId === rid && ts < Date.now() - 5000) return false; // 店家自己的裝置以本機為準
+  SYNC.mealTs[rid] = ts; syncLsSet('savebite_meals_ts', SYNC.mealTs);
+  const ids = [];
+  d.meals.slice(0, 60).forEach(x => {
+    if (!x || typeof x !== 'object') return;
+    const id = syncText(x.id, 20);
+    if (!/^M[0-9a-z]+$/i.test(id)) return;
+    ids.push(id);
+    let m = mealOf(id);
+    if (!m) { m = { id, restaurantId: rid, deadlineAt: null, availableUntil: '' }; DATA.meals.push(m); }
+    const n = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+    Object.assign(m, {
+      restaurantId: rid, name: syncText(x.name, 30) || m.name || '餐點', category: syncText(x.category, 12), emoji: syncText(x.emoji, 4) || '🍱',
+      originalPrice: n(x.originalPrice, 10000), savePrice: n(x.savePrice, 10000), discount: Math.min(1, n(x.discount, 1)) || 1,
+      stockTotal: n(x.stockTotal, 9999), stockLeft: n(x.stockLeft, 9999), isSaveItem: !!x.isSaveItem, calories: n(x.calories, 9999),
+      tags: Array.isArray(x.tags) ? x.tags.slice(0, 8).map(t => syncText(t, 8)) : [], allergens: Array.isArray(x.allergens) ? x.allergens.slice(0, 8).map(t => syncText(t, 8)) : [],
+      carbSavedKg: n(x.carbSavedKg, 100), costPrice: n(x.costPrice, 10000), avgDailySold: n(x.avgDailySold, 9999), sellThrough: Math.min(1, n(x.sellThrough, 1))
+    });
+    if (!m.isSaveItem) { m.deadlineAt = null; m.availableUntil = ''; }
+  });
+  DATA.meals = DATA.meals.filter(m => m.restaurantId !== rid || ids.includes(m.id));
+  DATA.cart = DATA.cart.filter(c => mealOf(c.mealId));
+  refreshDemoDeadlines();
+  return true;
+}
+function syncHandle(k, d) {
+  if (!SYNC.ready) return;
+  let changed = false;
+  SYNC.applying = true;
+  try {
+    if (k === 'order') changed = syncReceiveOrder(d, false);
+    else if (k === 'ordclear') changed = syncApplyOrderEpoch(d.epoch);
+    else if (k === 'orders') {
+      changed = syncApplyOrderEpoch(d.epoch);
+      const list = Array.isArray(d.orders) ? d.orders : [];
+      list.forEach(x => { if (syncReceiveOrder(x, true)) changed = true; });
+      // 紀錄裡少了我知道的訂單 → 過一下補發一次完整紀錄
+      const inLog = new Set(list.map(x => x && x.id));
+      if (syncLiveOrders().some(o => !inLog.has(o.id))) syncScheduleLog(1500 + Math.random() * 2500);
+    } else if (k.startsWith('meals/')) changed = syncApplyMeals(d);
+  } finally { SYNC.applying = false; }
+  if (changed) { saveState(); syncScheduleRender(); }
+}
+/* 收到資料後重畫（交流廳頁、正在打字時不重畫） */
+function syncScheduleRender() {
+  clearTimeout(SYNC.renderTimer);
+  SYNC.renderTimer = setTimeout(() => {
+    updateBell();
+    if (loungeOnPage()) return;
+    const a = document.activeElement;
+    if (a && a.closest && a.closest('#app') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { syncScheduleRender(); return; }
+    if (location.hash.startsWith('#/') && location.hash !== '#/') render();
+  }, 500);
+}
+
+/* ---------- 餐廳端「訂單與核銷」頁上方：即時狀態＋清空即時訂單 ---------- */
+function liveOrdersBarHtml() {
+  const n = syncLiveOrders().filter(o => o.restaurantId === myRestaurantId()).length;
+  return `<div class="row" style="gap:8px;flex-wrap:wrap"><span class="lounge-status ${syncOnline() && lounge.status === 'live' ? 'live' : 'local'}">${syncOnline() && lounge.status === 'live' ? '🟢 即時接單中' : '⚪ 未連上即時通道（只看得到這台的訂單）'}・今日即時訂單 ${n} 筆</span>
+    <button class="btn ghost sm" data-action="orders-clear">🧹 清空即時訂單</button></div>`;
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action="orders-clear"]');
+  if (!el) return;
+  confirmBox('🧹 清空即時訂單', '會清掉所有裝置上「現場下的訂單」（示範用的歷史資料不受影響），報告前測試完可以用，確定嗎？', '清空', () => {
+    const ep = Date.now();
+    syncApplyOrderEpoch(ep);
+    if (syncOnline()) { lounge.pub('ordclear', { epoch: ep }); lounge.pub('orders', { epoch: ep, orders: [] }, true); }
+    saveState(); render(); toast('即時訂單已清空 🧹', 'success');
+  }, true);
 });
