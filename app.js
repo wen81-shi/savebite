@@ -794,9 +794,9 @@ function deskLayout(role, content, active) {
     const r = restaurantOf(DATA.session.restaurantId);
     top = `<span style="font-size:1.6rem">${r.emoji}</span><div><b>${esc(r.name)}</b><div class="tiny muted">${esc(r.type)}・${esc(r.location)}</div></div>
       <label class="small muted" style="margin-left:10px">切換餐廳
-      <select id="vendor-switch" style="min-height:34px;width:auto;padding:4px 8px">${DATA.restaurants.map(x => `<option value="${x.id}" ${x.id === r.id ? 'selected' : ''}>${esc(x.name)}（${esc(x.vendorAccount)}）</option>`).join('')}</select></label>`;
+      <select id="vendor-switch" style="min-height:34px;width:auto;padding:4px 8px">${DATA.restaurants.map(x => `<option value="${x.id}" ${x.id === r.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
   } else {
-    top = `<span style="font-size:1.6rem">🏫</span><div><b>${esc(CONFIG.schoolName)} 學務處</b><div class="tiny muted">校方管理後台（admin）</div></div>`;
+    top = `<span style="font-size:1.6rem">🏫</span><div><b>${esc(CONFIG.schoolName)} 學務處</b><div class="tiny muted">校方管理後台</div></div>`;
   }
   const unseen = role === 'vendor' ? unseenVendorOrders(DATA.session.restaurantId).length : 0;
   return `<div class="desk-shell ${role}">
@@ -896,38 +896,37 @@ function sessionName() {
 function openLogin(role) {
   const conf = {
     student: { icon: '🎓', title: '學生登入', acc: 'student01', color: '' },
-    vendor: { icon: '🍳', title: '學餐供應方登入', acc: (DATA.restaurants[0] || {}).vendorAccount || 'vendorA', color: 'orange' },
-    school: { icon: '🏫', title: '校方登入', acc: 'admin', color: 'blue' }
+    vendor: { icon: '🍳', title: '學餐供應方登入', acc: '', color: 'orange' },
+    school: { icon: '🏫', title: '校方登入', acc: '', color: 'blue' }
   }[role];
   openModal(`<div class="modal-head"><div class="row"><span class="role-icon">${conf.icon}</span><h3>${conf.title}</h3></div><button class="icon-btn" data-action="close-modal" aria-label="關閉">✕</button></div>
     ${role === 'student' && typeof nickJoinHtml === 'function' ? nickJoinHtml() : ''}
-    <div class="demo-hint">💡 已預先填好示範帳號，直接按「登入」即可（密碼 ${CONFIG.demoPassword}）</div>
+    ${role === 'student' ? `<div class="demo-hint">💡 已預先填好學生示範帳號，直接按「登入」即可（密碼 ${CONFIG.demoPassword}）</div>` : ''}
     <form id="login-form" data-role="${role}">
-      ${role === 'vendor' ? `<label class="field"><span>選擇餐廳帳號（示範多餐廳擴充）</span><select id="login-vendor">${DATA.restaurants.map(r => `<option value="${esc(r.vendorAccount)}">${esc(r.name)}（${esc(r.type)}）－ ${esc(r.vendorAccount)}</option>`).join('')}</select></label>` : ''}
+      ${role === 'vendor' ? `<label class="field"><span>選擇餐廳</span><select id="login-vendor">${DATA.restaurants.filter(r => r.status !== '暫停合作').map(r => `<option value="${esc(r.id)}">${esc(r.name)}（${esc(r.type)}）</option>`).join('')}</select></label>` : ''}
       <label class="field"><span>帳號</span><input type="text" id="login-acc" value="${esc(conf.acc)}" autocomplete="username" required></label>
-      <label class="field"><span>密碼</span><input type="password" id="login-pwd" value="${CONFIG.demoPassword}" autocomplete="current-password" required></label>
+      <label class="field"><span>密碼</span><input type="password" id="login-pwd" value="${role === 'student' ? CONFIG.demoPassword : ''}" autocomplete="current-password" required></label>
       <div class="error-text" id="login-err"></div>
       <button class="btn block ${conf.color}" type="submit">登入</button>
       ${role === 'student' ? '<p class="tiny muted" style="margin-top:10px">也可以用 student02 ~ student20 登入其他同學帳號。</p>' : ''}
     </form>`);
-  const sel = $('#login-vendor');
-  if (sel) sel.onchange = () => { $('#login-acc').value = sel.value; };
   $('#login-form').onsubmit = e => {
     e.preventDefault();
     const acc = $('#login-acc').value.trim();
     const pwd = $('#login-pwd').value;
     const err = $('#login-err');
-    if (pwd !== CONFIG.demoPassword) { err.textContent = '密碼錯誤，示範密碼為 ' + CONFIG.demoPassword; return; }
     if (role === 'student') {
+      if (pwd !== CONFIG.demoPassword) { err.textContent = '密碼錯誤，示範密碼為 ' + CONFIG.demoPassword; return; }
       const st = DATA.students.find(s => s.account === acc);
       if (!st) { err.textContent = '查無此學生帳號（示範帳號 student01）'; return; }
       DATA.session = { role, userId: st.id };
     } else if (role === 'vendor') {
-      const r = DATA.restaurants.find(x => x.vendorAccount === acc);
-      if (!r) { err.textContent = '查無此店家帳號（示範帳號 vendorA）'; return; }
+      // 帳密不在畫面上提示，避免台下同學亂登入
+      if (acc !== CONFIG.vendorLogin.account || pwd !== CONFIG.vendorLogin.password) { err.textContent = '帳號或密碼錯誤'; return; }
+      const r = restaurantOf($('#login-vendor').value) || DATA.restaurants[0];
       DATA.session = { role, restaurantId: r.id };
     } else {
-      if (acc !== 'admin') { err.textContent = '查無此校方帳號（示範帳號 admin）'; return; }
+      if (acc !== CONFIG.schoolLogin.account || pwd !== CONFIG.schoolLogin.password) { err.textContent = '帳號或密碼錯誤'; return; }
       DATA.session = { role };
     }
     ui.chatOpen = false;
@@ -1085,7 +1084,7 @@ function pageStudentRestaurants() {
   return studentLayout(`
     <div class="row between"><h2 style="margin:0">🗺️ 找惜食</h2>
       <div class="tabs" style="margin:0;width:auto"><button class="${ui.restView === 'list' ? 'active' : ''}" data-action="rest-view" data-v="list">清單</button><button class="${ui.restView === 'map' ? 'active' : ''}" data-action="rest-view" data-v="map">地圖</button></div></div>
-    <input type="search" id="rest-search" placeholder="🔍 搜尋餐廳或餐點名稱（例如：牛肉麵）" value="${esc(ui.restSearch)}" style="margin:12px 0 8px" aria-label="搜尋餐廳或餐點">
+    <input type="search" id="rest-search" placeholder="🔍 搜尋餐廳或餐點名稱（例如：滷味）" value="${esc(ui.restSearch)}" style="margin:12px 0 8px" aria-label="搜尋餐廳或餐點">
     <div class="row between" style="margin-bottom:12px;flex-wrap:nowrap"><div class="chips">${chip('all', '全部')}${chip('save', '🔥 有惜食中')}${chip('veg', '🥦 素食')}</div>
       <select id="rest-sort" style="width:auto;min-height:36px;padding:4px 8px" aria-label="排序">
         ${[['default', '預設排序'], ['discount', '折扣最多'], ['price', '價格低→高'], ['distance', '離我最近'], ['rating', '評分最高']].map(o => `<option value="${o[0]}" ${ui.restSort === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
@@ -1637,7 +1636,7 @@ function pageVendorAI() {
         <b class="small" style="display:block;margin-top:10px">💡 改善建議</b><ol class="small ai-list">${cause.suggestions.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
     </div>
 
-    <div class="card ai-card" style="margin-top:14px"><div class="card-title"><h3>⑤ AI 小幫手</h3><span class="tiny muted">可問「今天該備多少三杯雞？」這類問題</span></div>
+    <div class="card ai-card" style="margin-top:14px"><div class="card-title"><h3>⑤ AI 小幫手</h3><span class="tiny muted">可問「今天該備多少雞腿排便當？」這類問題</span></div>
       ${chatPanel('vendor', true)}</div>
   `, 'ai');
 }
@@ -1783,7 +1782,7 @@ function pageSchoolRestaurants() {
     <div class="page-head"><h2>🏪 餐廳管理</h2><span class="muted small">共 ${DATA.restaurants.length} 家合作餐廳</span></div>
     ${star ? `<div class="card" style="background:linear-gradient(135deg,var(--yellow-soft),var(--card));margin-bottom:14px"><div class="row"><span style="font-size:2.6rem">🌟</span><div><b>本月「惜食之星」：${star.emoji} ${esc(star.name)}</b><div class="small muted">近 30 天惜食售出 ${num(star.saveMeals)} 份、剩食率 ${(star.wasteRate * 100).toFixed(1)}%，頒發月度表揚！</div></div></div></div>` : ''}
     <div class="card table-wrap"><table>
-      <thead><tr><th>餐廳</th><th>類型 / 位置</th><th>惜食時段</th><th>合作狀態</th><th class="num">本月惜食</th><th class="num">本月營收</th><th class="num">剩食率</th><th>永續評級</th><th class="num">評分</th><th>店家帳號</th></tr></thead>
+      <thead><tr><th>餐廳</th><th>類型 / 位置</th><th>惜食時段</th><th>合作狀態</th><th class="num">本月惜食</th><th class="num">本月營收</th><th class="num">剩食率</th><th>永續評級</th><th class="num">評分</th></tr></thead>
       <tbody>${DATA.restaurants.map(r => { const b = s.byRestaurant.find(x => x.id === r.id) || {}; const hasData = b.prepared > 0; return `<tr>
         <td><b>${r.emoji} ${esc(r.name)}</b>${star && star.id === r.id ? ' <span class="tag yellow">🌟 惜食之星</span>' : ''}</td>
         <td class="small">${esc(r.type)}<div class="tiny muted">${esc(r.location)}</div></td>
@@ -1792,7 +1791,7 @@ function pageSchoolRestaurants() {
         <td class="num">${num(b.saveMeals || 0)}</td><td class="num">$${num(b.revenue || 0)}</td>
         <td class="num">${hasData ? (b.wasteRate * 100).toFixed(1) + '%' : '—'}</td>
         <td>${hasData ? `<span class="grade ${sustainGrade(b.wasteRate)}">${sustainGrade(b.wasteRate)}</span>` : '<span class="tag gray">新加入</span>'}</td>
-        <td class="num">⭐ ${(b.rating || r.rating).toFixed(1)}</td><td><code>${esc(r.vendorAccount)}</code></td></tr>`; }).join('')}</tbody></table></div>
+        <td class="num">⭐ ${(b.rating || r.rating).toFixed(1)}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="card" style="margin-top:14px"><div class="card-title"><h3>＋ 新增合作餐廳</h3><span class="tiny muted">新增後會寫入 DATA.restaurants 與 localStorage，學生端立即看得到</span></div>
       <form id="rest-form"><div class="grid grid-3">
         <label class="field"><span>餐廳名稱 *</span><input type="text" id="rf-name" placeholder="例如：餐廳F" required maxlength="20"></label>
@@ -1803,7 +1802,6 @@ function pageSchoolRestaurants() {
         <label class="field"><span>圖示</span><select id="rf-emoji">${emojis.map(e => `<option>${e}</option>`).join('')}</select></label>
         <label class="field"><span>午間惜食時段開始</span><input type="time" id="rf-s1" value="13:30"></label>
         <label class="field"><span>午間惜食時段結束</span><input type="time" id="rf-e1" value="14:30"></label>
-        <label class="field"><span>店家登入帳號</span><input type="text" id="rf-acc" placeholder="自動產生（例如 vendorF）"></label>
         <label class="field"><span>晚間惜食時段開始</span><input type="time" id="rf-s2" value="19:00"></label>
         <label class="field"><span>晚間惜食時段結束</span><input type="time" id="rf-e2" value="19:30"></label>
       </div>
@@ -1817,7 +1815,7 @@ function addRestaurant() {
   if (DATA.restaurants.some(r => r.name === name)) { $('#rf-err').textContent = '已有同名餐廳'; return; }
   const n = DATA.restaurants.length + 1;
   const letter = String.fromCharCode(64 + Math.min(26, n));
-  let acc = $('#rf-acc').value.trim() || 'vendor' + letter;
+  let acc = 'vendor' + letter; // 內部代號；店家一律用共用帳號登入後選餐廳
   if (DATA.restaurants.some(r => r.vendorAccount === acc)) acc = acc + n;
   let id = 'R' + String(n).padStart(3, '0');
   while (restaurantOf(id)) id = 'R' + String(parseInt(id.slice(1), 10) + 1).padStart(3, '0');
@@ -1846,7 +1844,7 @@ function addRestaurant() {
   saveState();
   render();
   confetti(80);
-  toast(`🎉 已新增「${esc(name)}」，學生端立即看得到！店家帳號：${esc(acc)}`, 'success');
+  toast(`🎉 已新增「${esc(name)}」，學生端立即看得到！店家登入時可選這家餐廳`, 'success');
 }
 
 /* 8.3 永續報告 */
