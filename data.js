@@ -20,7 +20,7 @@ const CONFIG = {
   schoolName: '國立臺北大學',
   campusName: '三峽校區',
   disclaimer: '本平台為國立臺北大學學生「創意思考」課堂作業示範，並非學校官方服務；所有數據皆為示意。',
-  storageKey: 'savebite_state_v3',   // v3：只剩一家餐廳＋訂單即時同步，換新的存檔名稱，舊資料不會混進來
+  storageKey: 'savebite_state_v4',   // v4：北大在地化（系所、公告），換新的存檔名稱，舊資料不會混進來
   demoPassword: '1234',               // 學生示範帳號（student01～student20）的密碼
   vendorLogin: { account: '1', password: '1' },  // 學餐供應方登入（登入後選餐廳）
   schoolLogin: { account: '2', password: '2' },  // 校方登入
