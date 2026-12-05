@@ -1,4 +1,6 @@
-# 惜食校園 SaveBite － AI 校園惜食平台雛形
+# 北大惜食平台 NTPU SaveBite － 國立臺北大學 AI 惜食平台雛形
+
+> 國立臺北大學學生「創意思考」課堂作業示範，並非學校官方服務；所有數據皆為示意。
 
 ## 檔案
 - `index.html`：入口頁面（載入 CDN：Chart.js、qrcode.js、Noto Sans TC）

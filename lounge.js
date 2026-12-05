@@ -1,5 +1,5 @@
 /* =====================================================================
- * 惜食校園 SaveBite － lounge.js（交流廳、暱稱快速加入、QR 進場）
+ * 北大惜食平台 NTPU SaveBite － lounge.js（交流廳、暱稱快速加入、QR 進場）
  * ---------------------------------------------------------------------
  * 這個檔案是「增補」：原本 app.js 的功能都沒拿掉，只在幾個地方掛上：
  *   1. 學生登入視窗最上面多一個「輸入暱稱快速加入」（免帳密）
@@ -471,7 +471,7 @@ function joinStripHtml() {
 }
 function openJoinQR() {
   const url = joinUrl();
-  openModal(`<div class="modal-head"><h3>📱 掃碼加入惜食校園</h3><button class="icon-btn" data-action="close-modal" aria-label="關閉">✕</button></div>
+  openModal(`<div class="modal-head"><h3>📱 掃碼加入北大惜食平台</h3><button class="icon-btn" data-action="close-modal" aria-label="關閉">✕</button></div>
     <div class="join-qr-box">${url ? `<div class="qr join-qr" data-qr="${esc(url)}" data-size="260"></div>` : '<div class="join-qr-missing">這個檔案是在電腦上直接打開的，手機連不到。<br>請先把網站放到網路上（例如 GitHub Pages），或在下方貼上網址。</div>'}</div>
     <ol class="join-steps"><li>手機相機掃上面的 QR Code</li><li>按「學生」→ 輸入暱稱 →「加入」</li><li>逛餐點、到「💬 交流廳」一起聊</li></ol>
     <details class="join-url"><summary class="small muted">網址：${url ? esc(url) : '尚未設定'}（點這裡修改）</summary>

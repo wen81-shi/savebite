@@ -1,5 +1,5 @@
 /* =====================================================================
- * 惜食校園 SaveBite － app.js（路由、狀態、畫面）
+ * 北大惜食平台 NTPU SaveBite － app.js（路由、狀態、畫面）
  * ---------------------------------------------------------------------
  * 結構：
  *   A. 狀態保存（localStorage）
@@ -798,13 +798,13 @@ function deskLayout(role, content, active) {
       <label class="small muted" style="margin-left:10px">切換餐廳
       <select id="vendor-switch" style="min-height:34px;width:auto;padding:4px 8px">${DATA.restaurants.map(x => `<option value="${x.id}" ${x.id === r.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
   } else {
-    top = `<span style="font-size:1.6rem">🏫</span><div><b>${esc(CONFIG.schoolName)} 學務處</b><div class="tiny muted">校方管理後台</div></div>`;
+    top = `<span style="font-size:1.6rem">🏫</span><div><b>${esc(CONFIG.schoolName)}・${esc(CONFIG.campusName)}</b><div class="tiny muted">校方端（課堂作業示範）</div></div>`;
   }
   const unseen = role === 'vendor' ? unseenVendorOrders(DATA.session.restaurantId).length : 0;
   return `<div class="desk-shell ${role}">
     <aside class="sidebar"><a class="brand" href="${HOME_OF[role]}"><span class="logo" style="background:${role === 'vendor' ? 'var(--orange)' : 'var(--blue)'}">${role === 'vendor' ? '🍳' : '🏫'}</span><span class="t">${esc(CONFIG.shortName)}<div class="tiny muted" style="font-weight:500">${role === 'vendor' ? '學餐供應方' : '校方後台'}</div></span></a>
       <nav>${nav.map(n => `<a href="#/${role}/${n[0]}" class="${active === n[0] ? 'active' : ''}"><span class="i">${n[1]}</span>${n[2]}${n[0] === 'orders' ? `<span class="dot ${unseen ? '' : 'hidden'}" id="vendor-order-dot">${unseen}</span>` : ''}${n[0] === 'lounge' ? '<span class="dot lounge-dot hidden">0</span>' : ''}</a>`).join('')}</nav>
-      <div class="side-foot">🌱 ${esc(CONFIG.appName)}<br>課堂作業雛形・示意數據</div></aside>
+      <div class="side-foot">🌱 ${esc(CONFIG.appName)}<br>國立臺北大學 課堂作業示範・示意數據</div></aside>
     <div class="desk-main">
       <header class="topbar">${top}<span class="spacer"></span>${headerTools()}</header>
       <div class="desk-content">${content}</div>
@@ -852,7 +852,8 @@ function pageHome() {
     <section class="hero">
       ${DATA.session ? `<div class="row" style="justify-content:flex-end;max-width:980px;margin:-24px auto 8px"><span class="muted small">已登入：${esc(sessionName())}</span><a class="btn sm" href="${HOME_OF[DATA.session.role]}">回到我的頁面</a><button class="btn ghost sm" data-action="logout">登出</button></div>` : ''}
       <div class="big-logo">🌱</div>
-      <h1><em>惜食</em>校園 SaveBite</h1>
+      <div class="ntpu-chip">🏫 ${esc(CONFIG.schoolName)}・${esc(CONFIG.campusName)}</div>
+      <h1><em>北大</em>惜食平台</h1>
       <p class="slogan">${esc(CONFIG.slogan)}</p>
       <div class="role-cards">
         <button class="role-card student" data-action="login" data-role="student"><span class="emo">🎓</span><b>學生</b><span>找惜食、賺積分、換獎勵</span><span class="go">登入學生端 →</span></button>
@@ -870,6 +871,11 @@ function pageHome() {
       </div>
     </section>
     <section class="landing-info">
+      <div class="ntpu-band card">
+        <h3>🏫 為北大三峽校區設計</h3>
+        <p class="small">中午尖峰過後、晚上收攤前，學餐常有還很好吃的餐點剩下。北大惜食平台讓三峽校區的同學下課順路就能用優惠價接手，店家少丟一點、同學省一點，一起把食物留在肚子裡而不是垃圾桶裡。</p>
+        <div class="ntpu-facts"><span>📍 三峽校區 學生餐廳</span><span>🍢 合作店家：A華加湯滷味</span><span>⏰ 惜食時段 13:30、20:00 起</span><span>🌏 呼應 SDGs 12.3 糧食浪費減半</span></div>
+      </div>
       <div class="grid grid-3">
         <div class="card"><h3>🤖 AI 三層應用</h3><p class="small muted">店家：剩食預測、動態折扣、備餐建議；學生：個人化推薦、聊天小幫手；校方：政策模擬、自動月報。</p></div>
         <div class="card"><h3>🎮 遊戲化閉環</h3><p class="small muted">消費 → 積分 → 等級與徽章 → 排行榜 → 兌換獎勵，加上連續天數與系所競賽。</p></div>
@@ -878,9 +884,9 @@ function pageHome() {
     </section>
     <footer class="footer">
       <div class="footer-inner">
-        <div><h4>關於我們</h4><p class="small muted">${esc(CONFIG.appName)} 是一個串連學生、學餐與校方的惜食平台，讓即將被浪費的好餐點找到主人。</p></div>
+        <div><h4>關於我們</h4><p class="small muted">${esc(CONFIG.appName)} 是為國立臺北大學三峽校區構想的惜食平台，串連北大同學、校內學餐與校方，讓即將被浪費的好餐點找到主人。</p></div>
         <div><h4>永續目標</h4><div class="sdg"><div class="sdg-box">12<small>SDGs</small></div><div class="small">負責任的消費與生產<br><span class="muted">目標 12.3：糧食浪費減半</span></div></div></div>
-        <div><h4>作業說明</h4><p class="small muted">大學「創意思考」課程作業雛形。所有餐廳、學生、交易與減碳量皆為<b>示意數據</b>（每份惜食餐點減碳 1.0–1.5 kg CO₂e 為假設值）。</p>
+        <div><h4>作業說明</h4><p class="small muted">${esc(CONFIG.disclaimer)}<br>「創意思考」課程作業雛形。所有餐廳、學生、交易與減碳量皆為<b>示意數據</b>（每份惜食餐點減碳 1.0–1.5 kg CO₂e 為假設值）。</p>
           <button class="btn ghost sm" data-action="reset-demo">🔄 重設示範資料</button></div>
       </div>
     </footer>
@@ -994,7 +1000,7 @@ function pageStudentHome() {
   const ann = DATA.announcements.filter(a => a.target !== '店家').slice(-1)[0];
   return studentLayout(`
     <div class="card hello-card">
-      <div class="row between"><div><div style="font-size:1.1rem;font-weight:700">嗨，${esc(st.name)}！今天也一起惜食吧 🌱</div><div class="small" style="opacity:.9">${esc(st.department)} ${st.grade} 年級</div></div>
+      <div class="row between"><div><div style="font-size:1.1rem;font-weight:700">嗨，${esc(st.name)}！北大人今天也一起惜食吧 🌱</div><div class="small" style="opacity:.9">${esc(st.department)} ${st.grade} 年級</div></div>
       <span class="streak"><span class="fire">🔥</span>連續 ${st.streakDays} 天${streakMultiplier(st.streakDays) > 1 ? `・積分 ×${streakMultiplier(st.streakDays)}` : ''}</span></div>
       <div class="row between" style="margin-top:12px;align-items:flex-end"><div><div class="small" style="opacity:.9">目前積分</div><div class="pts"><span data-count="${st.points}">0</span> <span style="font-size:1rem">點</span></div></div>
       <div class="right"><b>${lv.icon} Lv${lv.level} ${lv.title}</b><div class="tiny" style="opacity:.9">${lv.next ? `再 ${num(lv.next.min - st.totalPointsEarned)} 點升 Lv${lv.next.level}` : '已達最高等級'}</div></div></div>
@@ -1730,6 +1736,7 @@ function pageSchoolOverview() {
     });
   };
   return deskLayout('school', `
+    <div class="ntpu-note">🏫 ${esc(CONFIG.schoolName)} ${esc(CONFIG.campusName)}・學餐惜食概況（課堂作業示意數據，非學校官方統計）</div>
     <div class="page-head"><h2>📈 校園總覽</h2>
       <div class="row small">期間 <select id="f-range" style="width:auto;min-height:36px">${[7, 14, 30].map(d => `<option value="${d}" ${days === d ? 'selected' : ''}>近 ${d} 天</option>`).join('')}</select>
       餐廳 <select id="f-rest" style="width:auto;min-height:36px"><option value="">全部餐廳</option>${DATA.restaurants.map(r => `<option value="${r.id}" ${rid === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
@@ -1871,6 +1878,7 @@ function pageSchoolSustainability() {
     .filter(x => x.done).sort((a, b) => a.date.localeCompare(b.date));
   const next = thresholds.find(t => !reached[t]);
   return deskLayout('school', `
+    <div class="ntpu-note">🌏 北大惜食 × SDGs 12「負責任的消費與生產」：以三峽校區學餐為起點，示範如何追蹤剩食與減碳（示意數據）</div>
     <div class="page-head"><h2>🌏 永續報告</h2><span class="muted small">數據自 ${firstDate.slice(0, 10)} 起累計（示意數據）</span></div>
     <div class="grid grid-4">
       ${kpiCard('green', '🍱', '累計救下餐點', `<span data-count="${totalMeals}">0</span> 份`, `≈ ${num(Math.round(totalMeals * CONFIG.wasteKgPerPortion))} 公斤食物`)}

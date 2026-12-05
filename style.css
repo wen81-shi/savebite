@@ -613,3 +613,11 @@ body.dark .lounge-status.live { color: var(--green); }
 .lounge-on .chat-fab, .lounge-on .fab-cart, .lounge-on .chat-panel { display: none; }
 .student-shell.lounge-on { padding-bottom: 86px; }
 @media (prefers-reduced-motion: reduce) { .lsticker svg { animation: none; } }
+
+/* 北大在地化（課堂作業示範） */
+.ntpu-chip { display: inline-block; margin: 0 auto 6px; padding: 4px 14px; border-radius: 99px; background: var(--blue-soft); color: var(--blue); font-weight: 700; font-size: .9rem; }
+.ntpu-band { margin-bottom: 16px; border-left: 0; background: linear-gradient(135deg, var(--blue-soft), var(--green-soft)); }
+.ntpu-band h3 { margin-top: 0; }
+.ntpu-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ntpu-facts span { background: var(--card); border-radius: 99px; padding: 4px 12px; font-size: .82rem; font-weight: 500; }
+.ntpu-note { background: var(--blue-soft); border-radius: 12px; padding: 8px 14px; font-size: .85rem; margin-bottom: 12px; }
