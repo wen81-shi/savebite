@@ -15,7 +15,7 @@
  * ===================================================================== */
 
 const LOUNGE = {
-  maxLen: 10,                 // 每則訊息最多 10 個字
+  maxLen: 15,                 // 每則訊息最多 15 個字
   keep: 80,                   // 最多保留最近 80 則
   cooldownMs: 1200,           // 同一支手機連續發言的間隔
   // ★ 換一個字串就是全新的聊天室（例如報告前想清空舊訊息，也可以用店家端的「清空」）
@@ -507,7 +507,7 @@ const MEAL_FIELDS = ['id', 'restaurantId', 'name', 'category', 'originalPrice', 
 
 function syncLsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
 function syncLsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 忽略 */ } }
-function orderSig(o) { return [o.status, o.rating, o.comment, o.relisted ? 1 : 0, o.pickedUpAt].join('|'); }
+function orderSig(o) { return [o.status, o.rating, o.comment, o.relisted ? 1 : 0, o.pickedUpAt, o.reply ? o.reply.text + o.reply.by : ''].join('|'); }
 function syncOnline() { return !!lounge.pub; }
 
 function syncInit() {
@@ -601,6 +601,7 @@ function syncCleanOrder(d) {
     createdAt: created, pickedUpAt: d.pickedUpAt && /^\d{4}-\d{2}-\d{2}T/.test(d.pickedUpAt) ? String(d.pickedUpAt).slice(0, 19) : null,
     pickupDeadline: num(d.pickupDeadline, 1e14) || Date.now() + 1800000, paymentMethod: PAY_METHODS.includes(d.paymentMethod) ? d.paymentMethod : '行動支付',
     rating: d.rating ? Math.max(1, Math.min(5, parseInt(d.rating, 10) || 5)) : null, comment: syncText(d.comment, 100), relisted: !!d.relisted,
+    reply: d.reply && typeof d.reply === 'object' && d.reply.text ? { text: syncText(d.reply.text, 140), by: d.reply.by === 'ai' ? 'ai' : 'manual', at: num(d.reply.at, 1e14) } : null,
     live: true, ts: num(d.ts, 1e14) || Date.now(), rev: num(d.rev, 1e14)
   };
 }
@@ -623,7 +624,12 @@ function syncReceiveOrder(d, fromLog) {
   }
   if (!local.live || (o.rev || 0) <= (local.rev || 0)) return false;
   const before = local.status;
-  ['status', 'pickedUpAt', 'rating', 'comment', 'relisted', 'rev', 'pointsEarned'].forEach(k => { local[k] = o[k]; });
+  const hadReply = local.reply && local.reply.text;
+  ['status', 'pickedUpAt', 'rating', 'comment', 'relisted', 'rev', 'pointsEarned', 'reply'].forEach(k => { local[k] = o[k]; });
+  if (!hadReply && local.reply && s && s.role === 'student' && s.userId === local.studentId) {
+    notify(local.studentId, '店家回覆', '💬', `店家回覆了你對「${local.mealName}」的評論：${local.reply.text}`);
+    toast('💬 店家回覆了你的評論', 'success');
+  }
   if (before !== '已取消' && local.status === '已取消') {
     const m = mealOf(local.mealId); if (m) m.stockLeft += local.quantity;
     notify('vendor:' + local.restaurantId, '訂單取消', '↩️', `訂單 ${local.pickupCode}（${local.mealName}）已被取消`);
@@ -690,6 +696,7 @@ function syncHandle(k, d) {
       if (syncLiveOrders().some(o => !inLog.has(o.id))) syncScheduleLog(1500 + Math.random() * 2500);
     } else if (k.startsWith('meals/')) changed = syncApplyMeals(d);
   } finally { SYNC.applying = false; }
+  if (changed && typeof autoReplyReviews === 'function') autoReplyReviews(); // 餐廳端：AI 自動回覆新評論
   if (changed) { saveState(); syncScheduleRender(); }
 }
 /* 收到資料後重畫（交流廳頁、正在打字時不重畫） */

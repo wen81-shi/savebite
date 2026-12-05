@@ -621,3 +621,9 @@ body.dark .lounge-status.live { color: var(--green); }
 .ntpu-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ntpu-facts span { background: var(--card); border-radius: 99px; padding: 4px 12px; font-size: .82rem; font-weight: 500; }
 .ntpu-note { background: var(--blue-soft); border-radius: 12px; padding: 8px 14px; font-size: .85rem; margin-bottom: 12px; }
+
+/* 評論回覆 */
+.review-reply { margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: var(--orange-soft); font-size: .85rem; border-left: 3px solid var(--orange); }
+.review-reply.ai { background: var(--red-soft); border-left-color: var(--red); }
+.reply-form { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.reply-form input { flex: 1; min-width: 140px; min-height: 36px; }

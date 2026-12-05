@@ -750,7 +750,7 @@ function settingsPanel() {
     <div class="settings-row"><span>🌙 深色模式</span><label class="switch"><input type="checkbox" id="dark-toggle" ${s.dark ? 'checked' : ''}><span></span></label></div>
     <div class="settings-row"><span>🔠 字體大小</span><div class="row"><button class="btn ghost sm" data-action="font" data-v="-1">A−</button><b>${Math.round((s.fontScale || 1) * 100)}%</b><button class="btn ghost sm" data-action="font" data-v="1">A＋</button></div></div>
     <hr style="border:0;border-top:1px solid var(--line)">
-    <button class="btn orange block" data-action="reset-demo">🔄 重設示範資料</button>
+    ${DATA.session && DATA.session.role === 'vendor' ? '<button class="btn orange block" data-action="reset-demo">🔄 重設示範資料</button>' : ''}
     <p class="tiny muted" style="margin-top:8px">${storageOK ? '資料已自動儲存在這台瀏覽器（localStorage）。' : '⚠️ 瀏覽器不允許儲存，重新整理後資料會回到初始狀態。'}</p></div>`;
 }
 
@@ -886,8 +886,7 @@ function pageHome() {
       <div class="footer-inner">
         <div><h4>關於我們</h4><p class="small muted">${esc(CONFIG.appName)} 是為國立臺北大學三峽校區構想的惜食平台，串連北大同學、校內學餐與校方，讓即將被浪費的好餐點找到主人。</p></div>
         <div><h4>永續目標</h4><div class="sdg"><div class="sdg-box">12<small>SDGs</small></div><div class="small">負責任的消費與生產<br><span class="muted">目標 12.3：糧食浪費減半</span></div></div></div>
-        <div><h4>作業說明</h4><p class="small muted">${esc(CONFIG.disclaimer)}<br>「創意思考」課程作業雛形。所有餐廳、學生、交易與減碳量皆為<b>示意數據</b>（每份惜食餐點減碳 1.0–1.5 kg CO₂e 為假設值）。</p>
-          <button class="btn ghost sm" data-action="reset-demo">🔄 重設示範資料</button></div>
+        <div><h4>作業說明</h4><p class="small muted">${esc(CONFIG.disclaimer)}<br>「創意思考」課程作業雛形。所有餐廳、學生、交易與減碳量皆為<b>示意數據</b>（每份惜食餐點減碳 1.0–1.5 kg CO₂e 為假設值）。</p></div>
       </div>
     </footer>
   </div>`;
@@ -1128,7 +1127,7 @@ function pageStudentRestaurant(id) {
     <div class="stack-gap">${save.length ? save.map(m => mealCard(m, { extra: true })).join('') : '<div class="card empty">目前沒有惜食品項</div>'}</div>
     <div class="section-title"><h3>🍽️ 一般餐點</h3></div>
     <div class="stack-gap">${normal.length ? normal.map(m => mealCard(m)).join('') : '<div class="card empty">目前沒有一般餐點</div>'}</div>
-    ${reviews.length ? `<div class="section-title"><h3>💬 最新評價</h3></div><div class="card"><ul class="list-plain">${reviews.map(o => `<li><span>${'⭐'.repeat(o.rating || 0)}</span> <span class="small">${esc(o.comment)}</span> <span class="tiny muted">— ${esc(o.mealName)}</span></li>`).join('')}</ul></div>` : ''}
+    ${reviews.length ? `<div class="section-title"><h3>💬 最新評價</h3></div><div class="card"><ul class="list-plain">${reviews.map(o => `<li><span>${'⭐'.repeat(o.rating || 0)}</span> <span class="small">${esc(o.comment)}</span> <span class="tiny muted">— ${esc(o.mealName)}</span>${replyHtml(o)}</li>`).join('')}</ul></div>` : ''}
     <div style="height:70px"></div>
   `, 'restaurants');
 }
@@ -1217,7 +1216,7 @@ function pageStudentOrders() {
       <div class="small muted">${esc((restaurantOf(o.restaurantId) || {}).name || '')}・${fmtTime(o.createdAt)}・${money(o.paidPrice)}${o.savedMoney ? `・省 ${money(o.savedMoney)}` : ''}${o.pointsEarned ? `・+${o.pointsEarned} 點` : ''}</div>
       ${o.status === '已取餐' && !o.rating ? `<form data-rate-form="${o.id}" style="margin-top:8px"><div class="stars" data-stars>${[1, 2, 3, 4, 5].map(i => `<button type="button" data-action="star" data-v="${i}" aria-label="${i} 星">⭐</button>`).join('')}</div>
         <div class="row" style="flex-wrap:nowrap"><input type="text" placeholder="一句話評價（選填）" maxlength="60"><button class="btn sm" type="submit">送出 +5 點</button></div></form>` : ''}
-      ${o.rating ? `<div class="small" style="margin-top:4px">${'⭐'.repeat(o.rating)} ${esc(o.comment)}</div>` : ''}</div>`).join('') : '<div class="card empty">還沒有歷史訂單</div>';
+      ${o.rating ? `<div class="small" style="margin-top:4px">${'⭐'.repeat(o.rating)} ${esc(o.comment)}</div>${replyHtml(o)}` : ''}</div>`).join('') : '<div class="card empty">還沒有歷史訂單</div>';
   }
   return studentLayout(`
     <h2>🧾 我的訂單</h2>
@@ -1682,11 +1681,66 @@ function pageVendorFeedback() {
         <div class="word-cloud">${s.keywords.length ? s.keywords.map(k => `<span class="${k.sentiment}" style="font-size:${0.85 + k.count / maxKw * 1.4}rem" title="出現 ${k.count} 次">${esc(k.word)}</span>`).join('') : '<span class="muted">尚無關鍵字</span>'}</div>
         <p class="tiny muted">以正負面詞庫比對評論文字（雛形）；之後可改用 callAI() 交給大型語言模型分析。</p></div>
     </div>
+    ${replyModeCard(rid)}
     <div class="card" style="margin-top:14px"><div class="card-title"><h3>評論列表</h3><span class="tiny muted">最新 40 則</span></div>
       <ul class="list-plain">${withText.slice(0, 40).map((o, i) => `<li class="row" style="flex-wrap:nowrap"><span class="tag ${s.labels[i] === 'pos' ? '' : s.labels[i] === 'neg' ? 'red' : 'yellow'}">${s.labels[i] === 'pos' ? '正面' : s.labels[i] === 'neg' ? '負面' : '中立'}</span>
-        <div class="grow"><span>${'⭐'.repeat(o.rating)}</span> ${esc(o.comment)}<div class="tiny muted">${o.mealEmoji} ${esc(o.mealName)}・${esc((studentOf(o.studentId) || {}).name || '匿名')}・${fmtTime(o.createdAt)}</div></div></li>`).join('') || '<li class="empty">尚無評論</li>'}</ul></div>
+        <div class="grow"><span>${'⭐'.repeat(o.rating)}</span> ${esc(o.comment)}<div class="tiny muted">${o.mealEmoji} ${esc(o.mealName)}・${esc((studentOf(o.studentId) || {}).name || '匿名')}・${fmtTime(o.createdAt)}</div>${o.reply ? replyHtml(o, true) : replyFormHtml(o)}</div></li>`).join('') || '<li class="empty">尚無評論</li>'}</ul></div>
   `, 'feedback');
 }
+
+/* ---------- 評論回覆（人工／AI 嗆辣店長） ---------- */
+function replyHtml(o, vendorView) {
+  if (!o.reply || !o.reply.text) return '';
+  return `<div class="review-reply ${o.reply.by === 'ai' ? 'ai' : ''}"><b>🍳 店家回覆${o.reply.by === 'ai' ? '（🤖 AI 嗆辣店長・示範用搞笑語氣）' : ''}</b>：${esc(o.reply.text)}${vendorView ? ` <button class="btn ghost sm" data-action="reply-del" data-id="${o.id}">刪除回覆</button>` : ''}</div>`;
+}
+function replyFormHtml(o) {
+  return `<form class="reply-form" data-reply-form="${o.id}"><input type="text" maxlength="80" placeholder="輸入人工回覆…" aria-label="回覆評論"><button class="btn sm" type="submit">回覆</button><button class="btn orange sm" type="button" data-action="reply-ai" data-id="${o.id}">🤖 AI 回覆</button></form>`;
+}
+function replyMode(rid) { return (DATA.replyMode || {})[rid] || 'manual'; }
+function replyModeCard(rid) {
+  const mode = replyMode(rid);
+  return `<div class="card reply-mode" style="margin-top:14px"><div class="card-title"><h3>💬 評論回覆設定</h3><span class="ai-badge">🌶️ 示範用搞笑語氣</span></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="chip ${mode === 'manual' ? 'active' : ''}" data-action="reply-mode" data-v="manual">✍️ 人工回覆</button>
+      <button class="chip ${mode === 'ai' ? 'active' : ''}" data-action="reply-mode" data-v="ai">🤖 AI 自動回覆（嗆辣店長）</button></div>
+    <p class="tiny muted" style="margin-top:8px">AI 自動回覆會幫還沒回覆的評論自動回一句，新評論進來也會自動回。1～2 星走「嘴硬心軟」的嗆辣店長路線（例如「你愛來不來」），只是課堂報告的搞笑示範，不是真的對顧客這樣講。回覆會顯示在學生端。</p></div>`;
+}
+function setReply(o, text, by) {
+  o.reply = { text: String(text).slice(0, 140), by, at: Date.now() };
+}
+/* 餐廳端開啟 AI 自動回覆時：幫還沒回覆的評論補上回覆 */
+function autoReplyReviews() {
+  const s = DATA.session;
+  if (!s || s.role !== 'vendor' || replyMode(s.restaurantId) !== 'ai') return 0;
+  let n = 0;
+  DATA.orders.forEach(o => { if (o.restaurantId === s.restaurantId && o.rating && !o.reply) { setReply(o, AI.reviewReply(o), 'ai'); n++; } });
+  if (n) saveState();
+  return n;
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el || !DATA.session || DATA.session.role !== 'vendor') return;
+  const a = el.dataset.action;
+  if (a === 'reply-mode') {
+    DATA.replyMode = DATA.replyMode || {};
+    DATA.replyMode[DATA.session.restaurantId] = el.dataset.v;
+    saveState();
+    const n = autoReplyReviews();
+    render();
+    toast(el.dataset.v === 'ai' ? `🤖 已開啟 AI 自動回覆${n ? `，幫 ${n} 則評論回覆了` : ''}` : '✍️ 已改為人工回覆', 'success');
+  }
+  if (a === 'reply-ai') { const o = DATA.orders.find(x => x.id === el.dataset.id); if (o) { setReply(o, AI.reviewReply(o), 'ai'); saveState(); render(); toast('🤖 AI 已回覆', 'success'); } }
+  if (a === 'reply-del') { const o = DATA.orders.find(x => x.id === el.dataset.id); if (o) { o.reply = null; saveState(); render(); } }
+});
+document.addEventListener('submit', e => {
+  const f = e.target;
+  if (!f.dataset || !f.dataset.replyForm) return;
+  e.preventDefault();
+  const text = f.querySelector('input').value.replace(/[<>]/g, '').trim();
+  if (!text) return toast('請輸入回覆內容', 'warn');
+  const o = DATA.orders.find(x => x.id === f.dataset.replyForm);
+  if (o) { setReply(o, text, 'manual'); saveState(); render(); toast('✅ 已回覆，學生端看得到', 'success'); }
+});
 
 /* =====================================================================
  * G-4. 校方端
@@ -2190,7 +2244,7 @@ document.addEventListener('click', e => {
     case 'close-modal': closeModal(); break;
     case 'login': openLogin(el.dataset.role); break;
     case 'logout': logout(); break;
-    case 'reset-demo': confirmBox('🔄 重設示範資料', '將清除所有交易、積分、新增的餐廳等變更，回到初始示範狀態，確定嗎？', '確定重設', resetDemoData, true); break;
+    case 'reset-demo': if (!DATA.session || DATA.session.role !== 'vendor') break; confirmBox('🔄 重設示範資料', '將清除所有交易、積分、新增的餐廳等變更，回到初始示範狀態，確定嗎？', '確定重設', resetDemoData, true); break;
     case 'go': if (el.tagName !== 'A') location.hash = el.dataset.href; break;
     case 'map-view': ui.restView = 'map'; break;
     case 'toggle-notif': {
