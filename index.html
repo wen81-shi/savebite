@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#3BAA6E">
+  <title>惜食校園 SaveBite</title>
+  <meta name="description" content="AI 校園惜食平台雛形：學生找惜食、店家看 AI 建議、校方掌握永續數據。">
+  <!-- 字型：Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 整個應用程式畫在 #app 裡（由 app.js 依 hash 路由產生） -->
+  <div id="app">
+    <div class="boot">🌱 惜食校園 SaveBite 載入中…</div>
+  </div>
+
+  <!-- 共用彈窗、提示訊息、彩帶容器 -->
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+  <div id="confetti-root" aria-hidden="true"></div>
+
+  <!-- 第三方函式庫（CDN）：Chart.js 圖表、qrcode.js 取餐 QR Code -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- 本專案程式：順序不可顛倒（資料 → AI → 畫面） -->
+  <script src="data.js"></script>
+  <script src="ai.js"></script>
+  <script src="lounge.js"></script><!-- 交流廳、暱稱加入、QR 進場（要放在 app.js 前面） -->
+  <script src="app.js"></script>
+</body>
+</html>
